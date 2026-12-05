@@ -1155,7 +1155,7 @@ function renderJobs(jobs) {
     const pct = j.total ? Math.min(100, Math.round(j.done / j.total * 100)) : (j.status === 'done' ? 100 : 0);
     const items = j.unit === 'items';
     const fmt = n => items ? `${n}` : fmtSize(n);
-    const sizeTxt = j.total ? (items ? t('{done} / {total} items', { done: j.done, total: j.total }) : `${fmt(j.done)} / ${fmt(j.total)}`) : (j.done ? fmt(j.done) : '');
+    const sizeTxt = j.total ? (items ? t('{done} / {total} items', { done: j.done, total: j.total }) : `${fmt(Math.min(j.done, j.total))} / ${fmt(j.total)}`) : (j.done ? fmt(j.done) : '');
     const speed = j.status === 'running' && j.speed && !items ? ` · ${fmtSize(j.speed)}/s` : '';
     const label = { queued: t('Waiting'), running: j.current || t('Working…'), done: t('Done'), error: t('Failed'), cancelled: t('Cancelled') }[j.status];
     return `<div class="job ${j.status}">

@@ -3,6 +3,9 @@
 What changed in each FileBridge version. The section of a version is also the text of its GitHub release
 and of the update notice in the app, so keep it short and written for users.
 
+## 1.3.6
+- Transfers: when a file is tried again after a time-out, its bytes are no longer counted twice, so the progress no longer runs past 100% (like "212 MB / 173 MB").
+
 ## 1.3.5
 - Extract a zip that is on the server: FileBridge no longer downloads the whole zip just to show what is in it. It reads only the zip's table of contents, over a connection of its own, so the rest of the app keeps working.
 

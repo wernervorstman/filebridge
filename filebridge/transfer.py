@@ -280,9 +280,13 @@ def run_parallel(job, sftp, tasks, work):
     def attempt(client, i, t):
         """Run one task. A time-out puts it back in the queue (up to TRIES) and asks for a fresh connection."""
         job.check()
+        if hasattr(job, 'begin_attempt'):
+            job.begin_attempt()
         try:
             return work(client, t), False
         except Transient as tr_err:
+            if hasattr(job, 'undo_attempt'):
+                job.undo_attempt()  # don't count this try's bytes twice (progress went past 100%)
             with lock:
                 tries[i] = tries.get(i, 0) + 1
                 again = tries[i] < TRIES

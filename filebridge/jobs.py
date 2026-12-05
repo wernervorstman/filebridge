@@ -32,6 +32,7 @@ class Job:
         self._cancel = threading.Event()
         self._log = log
         self._lock = threading.Lock()   # several transfer threads may update progress
+        self._attempt = threading.local()  # bytes of the current try of a file, per transfer thread
         self.new_client = None          # opens an extra connection (for parallel transfers)
         self.parallel = 1               # max simultaneous transfers for this job
         self.exclude = None             # name -> True when filtered (never transferred)
@@ -52,6 +53,17 @@ class Job:
     def add(self, n):
         with self._lock:
             self.done += n
+        self._attempt.n = getattr(self._attempt, 'n', 0) + n
+
+    def begin_attempt(self):
+        """Start counting the bytes of one try of one file (per thread), so a failed try can be taken back."""
+        self._attempt.n = 0
+
+    def undo_attempt(self):
+        """A try failed and the file goes back in the queue: its bytes will be counted again on the next try."""
+        n, self._attempt.n = getattr(self._attempt, 'n', 0), 0
+        with self._lock:
+            self.done = max(0, self.done - n)
 
     def check(self):
         if self._cancel.is_set():
