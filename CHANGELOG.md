@@ -3,6 +3,9 @@
 What changed in each FileBridge version. The section of a version is also the text of its GitHub release
 and of the update notice in the app, so keep it short and written for users.
 
+## 1.3.7
+- Queue: the speed shown is that of the last 10 seconds. It used to be the average since the start, which stayed very low for the rest of a transfer after a pause (the Mac asleep, another network, a time-out).
+
 ## 1.3.6
 - Transfers: when a file is tried again after a time-out, its bytes are no longer counted twice, so the progress no longer runs past 100% (like "212 MB / 173 MB").
 

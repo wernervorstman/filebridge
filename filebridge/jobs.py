@@ -2,7 +2,7 @@
 import threading
 import time
 import uuid
-from collections import OrderedDict
+from collections import OrderedDict, deque
 from concurrent.futures import ThreadPoolExecutor
 
 from . import i18n
@@ -33,6 +33,7 @@ class Job:
         self._log = log
         self._lock = threading.Lock()   # several transfer threads may update progress
         self._attempt = threading.local()  # bytes of the current try of a file, per transfer thread
+        self._samples = deque()         # (time, done) of the last seconds, for the current speed
         self.new_client = None          # opens an extra connection (for parallel transfers)
         self.parallel = 1               # max simultaneous transfers for this job
         self.exclude = None             # name -> True when filtered (never transferred)
@@ -69,16 +70,31 @@ class Job:
         if self._cancel.is_set():
             raise Cancelled()
 
+    SPEED_WINDOW = 10  # seconds: the speed shown is that of the last 10 seconds, not the average since the start
+
+    def current_speed(self):
+        """Bytes per second over the last few seconds. The average since the start stays low for the rest of
+        the job after a pause (sleep, a network change, a time-out), which looks like it is still crawling."""
+        now = time.time()
+        with self._lock:
+            s = self._samples
+            s.append((now, self.done))
+            while len(s) > 2 and now - s[1][0] >= self.SPEED_WINDOW:
+                s.popleft()
+            (t0, d0), (t1, d1) = s[0], s[-1]
+        return max(0, (d1 - d0) / (t1 - t0)) if t1 - t0 >= 1 else None
+
     def to_dict(self):
         end = self.finished or time.time()
         elapsed = (end - self.started) if self.started else 0
+        recent = self.current_speed() if self.status == 'running' else None
         return {
             'id': self.id, 'kind': self.kind, 'title': self.title, 'status': self.status,
             'total': self.total, 'done': self.done, 'current': self.current,
             'error': self.error, 'result': self.result, 'refresh': self.refresh, 'unit': self.unit,
             'failed': len(self.failed),
             'failures': [self._failure(f) for f in self.failed[:100]],
-            'speed': (self.done / elapsed) if elapsed > 0.5 else 0,
+            'speed': recent if recent is not None else ((self.done / elapsed) if elapsed > 0.5 else 0),
         }
 
 
