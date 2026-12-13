@@ -3,6 +3,9 @@
 What changed in each FileBridge version. The section of a version is also the text of its GitHub release
 and of the update notice in the app, so keep it short and written for users.
 
+## 1.3.8
+- Extract several zips at once: select them and choose Upload & extract (or Extract here). They are extracted one after the other, sorted by name, so the newest update is applied last.
+
 ## 1.3.7
 - Queue: the speed shown is that of the last 10 seconds. It used to be the average since the start, which stayed very low for the rest of a transfer after a pause (the Mac asleep, another network, a time-out).
 

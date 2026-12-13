@@ -656,8 +656,9 @@ class Pane {
         ? { label: t('View/Edit'), hint: t('opens in your editor'), disabled: !conn, action: () => editRemote(sel[0]) } : null,
       n === 1 && !sel[0].dir && !this.remote ? { label: t('Open'), action: () => api('open_local', { path: sel[0].path }).catch(e => toast(e.message, 'error')) } : null,
       n === 1 && !sel[0].dir && !this.remote ? { label: t('Edit'), hint: t('in your editor'), action: () => api('open_local', { path: sel[0].path, edit: true }).catch(e => toast(e.message, 'error')) } : null,
-      n === 1 && !sel[0].dir && sel[0].ext === 'zip'
-        ? { label: this.remote ? t('Extract here…') : t('Upload & extract…'), disabled: !conn, action: () => openExtract(this) } : null,
+      n >= 1 && sel.every(x => !x.dir && x.ext === 'zip')
+        ? { label: n > 1 ? (this.remote ? t('Extract {n} zips here…', { n }) : t('Upload & extract {n} zips…', { n }))
+                         : (this.remote ? t('Extract here…') : t('Upload & extract…')), disabled: !conn, action: () => openExtract(this) } : null,
       { sep: true },
       { label: t('Rename…'), hint: 'F2', disabled: n !== 1, action: () => this.rename() },
       { label: t('Move to…'), disabled: !n, action: () => this.moveAsk() },
@@ -963,8 +964,10 @@ async function openChmod(pane) {
 async function openExtract(pane) {
   if (!S.status.connected) return toast(t('Connect to a server first'), 'error');
   const sel = pane.selected();
-  if (sel.length !== 1 || sel[0].dir || sel[0].ext !== 'zip') return toast(t('Select one .zip file'));
-  const z = sel[0];
+  if (!sel.length || sel.some(x => x.dir || x.ext !== 'zip')) return toast(t('Select one or more .zip files'));
+  // several zips: extracted one after the other, by name (oldest site-update first), so a later one wins
+  const zips = [...sel].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const z = zips[0], many = zips.length > 1;
   const fromLocal = !pane.remote;
   const site = S.sites.find(x => x.id === S.status.site_id) || {};
   const dDir = (site.upload_perms && site.upload_dir_mode) || '0755';
@@ -973,10 +976,13 @@ async function openExtract(pane) {
   const base = z.name.replace(/\.zip$/i, '');
   const ftp = S.status.protocol === 'FTP';
   const body = `
-    <p style="margin-top:0">${fromLocal ? t('Upload <b>{name}</b> ({size}) and extract it on the server.', { name: esc(z.name), size: fmtSize(z.size) }) : t('Extract <b>{name}</b> on the server.', { name: esc(z.name) })}</p>
+    ${many
+      ? `<p style="margin-top:0">${esc(fromLocal ? t('Upload these {n} zips ({size}) and extract them on the server, one after the other:', { n: zips.length, size: fmtSize(zips.reduce((a, x) => a + (x.size || 0), 0)) })
+                                                : t('Extract these {n} zips on the server, one after the other:', { n: zips.length }))}</p>`
+      : `<p style="margin-top:0">${fromLocal ? t('Upload <b>{name}</b> ({size}) and extract it on the server.', { name: esc(z.name), size: fmtSize(z.size) }) : t('Extract <b>{name}</b> on the server.', { name: esc(z.name) })}</p>`}
     <label class="field">${esc(t('Extract to (server folder)'))}<span class="with-btn"><input id="xDest" value="${esc(dest)}"><button type="button" data-current="remote">${esc(t('Use current'))}</button></span></label>
     <label class="check"><input type="radio" name="xInto" value="here" checked> ${esc(t('Directly into this folder'))}</label>
-    <label class="check"><input type="radio" name="xInto" value="folder"> ${esc(t('Into a new folder “{name}”', { name: base }))}</label>
+    <label class="check"><input type="radio" name="xInto" value="folder"> ${esc(many ? t('Each into a new folder named after its zip') : t('Into a new folder “{name}”', { name: base }))}</label>
     <label class="check"><input type="checkbox" id="xStrip"> ${esc(t("Leave out the zip's top folder (extract only what is inside it)"))}</label>
     <div id="xPreview" class="info-box"><span class="muted">${esc(t('Reading the zip…'))}</span></div>
     <div class="perm-sep"></div>
@@ -987,7 +993,7 @@ async function openExtract(pane) {
       <label>${esc(t('Folders'))} <input id="xDirMode" class="mono" value="${esc(dDir)}"></label>
       <label>${esc(t('Files'))} <input id="xFileMode" class="mono" value="${esc(dFile)}"></label>
     </div>
-    ${fromLocal ? '' : `<label class="check"><input type="checkbox" id="xDel" ${isPublicDir(pane.path) ? 'checked' : ''}> ${esc(t('Delete the zip from the server afterwards'))}${isPublicDir(pane.path) ? ` <span class="muted">${esc(t('(recommended: this is a public web folder)'))}</span>` : ''}</label>`}
+    ${fromLocal ? '' : `<label class="check"><input type="checkbox" id="xDel" ${isPublicDir(pane.path) ? 'checked' : ''}> ${esc(many ? t('Delete the zips from the server afterwards') : t('Delete the zip from the server afterwards'))}${isPublicDir(pane.path) ? ` <span class="muted">${esc(t('(recommended: this is a public web folder)'))}</span>` : ''}</label>`}
     <div class="perm-sep"></div>
     <div class="row"><label class="field">${esc(t('Unpack'))}
       <select id="xMethod">
@@ -1002,6 +1008,7 @@ async function openExtract(pane) {
     title: fromLocal ? t('Upload & extract') : t('Extract zip'), body, size: 'mid',
     buttons: [{ label: t('Cancel'), value: null }, { label: fromLocal ? t('Upload & extract') : t('Extract'), value: 'ok', primary: true }],
     onOpen(m) {
+      if (many) return extractPreviewMany(m, pane, zips);
       ['#xDirMode', '#xFileMode'].forEach(id => $(id, m).addEventListener('input', () => { $('#xPerms', m).checked = true; }));
       // Preview: show exactly where the files will end up, and warn about a likely mistake
       let info = null, destNames = null, destFor = null;
@@ -1043,19 +1050,47 @@ async function openExtract(pane) {
   if (!value) return;
   const destVal = $('#xDest', el).value.trim();
   const into = $('input[name=xInto]:checked', el).value === 'folder';
-  try {
-    const r = await api('extract', {
-      side: pane.side, zip: z.path, dest: destVal, into_folder: into, strip: $('#xStrip', el).checked,
-      policy: $('#xPolicy', el).value,
-      perms: $('#xPerms', el).checked ? { dirs: $('#xDirMode', el).value, files: $('#xFileMode', el).value } : null,
-      delete_zip: !!$('#xDel', el)?.checked, method: $('#xMethod', el).value,
-    });
-    watchJob(r.job_id, job => {
-      if (job.status !== 'done') return;
-      toast(job.result?.message || t('Extracted'), 'ok');
-      if (PR.path === destVal && into) PR.refresh();
-    });
-  } catch (e) { toast(e.message, 'error'); }
+  const opts = {
+    side: pane.side, dest: destVal, into_folder: into, strip: $('#xStrip', el).checked,
+    policy: $('#xPolicy', el).value,
+    perms: $('#xPerms', el).checked ? { dirs: $('#xDirMode', el).value, files: $('#xFileMode', el).value } : null,
+    delete_zip: !!$('#xDel', el)?.checked, method: $('#xMethod', el).value,
+  };
+  for (const [i, zip] of zips.entries()) {
+    let job;
+    try {
+      const r = await api('extract', { ...opts, zip: zip.path });
+      job = await new Promise(res => watchJob(r.job_id, res));  // the next zip only starts when this one is done
+    } catch (e) { toast(many ? `${zip.name}: ${e.message}` : e.message, 'error'); return; }
+    if (job.status !== 'done') {
+      if (many && i < zips.length - 1) toast(t('Stopped after {name}: the other zips were not extracted.', { name: zip.name }), 'error');
+      return;
+    }
+    if (!many) toast(job.result?.message || t('Extracted'), 'ok');
+  }
+  if (many) toast(t('{n} zips extracted', { n: zips.length }), 'ok');
+  if (PR.path === destVal && into) PR.refresh();
+}
+
+// With several zips the preview lists each zip with its number of files and top folder
+function extractPreviewMany(m, pane, zips) {
+  const box = $('#xPreview', m);
+  const rows = zips.map(z => `<div class="mono" data-zip="${esc(z.path)}"><span>${esc(z.name)}</span> <span class="muted">${esc(t('Reading the zip…'))}</span></div>`).join('');
+  box.innerHTML = `<b>${esc(t('Result'))}</b>:<div class="zip-list">${rows}</div>`;
+  let anyTop = false;
+  const row = z => [...box.querySelectorAll('[data-zip]')].find(d => d.dataset.zip === z.path);
+  (async () => {
+    for (const z of zips) {
+      let txt;
+      try {
+        const info = (await api('zip_info', { side: pane.side, zip: z.path })).info;
+        if (info?.top_folder) anyTop = true;
+        txt = !info ? '' : info.top_folder ? t('{n} files, top folder “{top}/”', { n: info.files, top: info.top_folder }) : nFiles(info.files);
+      } catch (e) { txt = t('Could not read the zip: {error}', { error: e.message }); }
+      row(z).querySelector('.muted').textContent = txt ? `– ${txt}` : '';
+    }
+    if (!anyTop) $('#xStrip', m).closest('label').hidden = true;
+  })();
 }
 
 /* ---------------------------------------------------------------- web: public folders, risky files, URLs */
