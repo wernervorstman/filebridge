@@ -253,4 +253,6 @@ NL = {
         'zip bewaard omdat niet elk bestand kon worden uitgepakt',
     'This zip is already being extracted. Wait until that is finished.':
         'Deze zip wordt al uitgepakt. Wacht tot dat klaar is.',
+    'The connection to the server was closed': 'De verbinding met de server is gesloten',
+    'The connection to the server was lost; {n} file(s) were not transferred. Try again.': 'De verbinding met de server is verbroken; {n} bestand(en) zijn niet overgezet. Probeer het opnieuw.',
 }

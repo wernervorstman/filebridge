@@ -253,4 +253,6 @@ ES = {
         'zip conservado porque no se pudieron extraer todos los archivos',
     'This zip is already being extracted. Wait until that is finished.':
         'Este zip ya se está extrayendo. Espera a que termine.',
+    'The connection to the server was closed': 'El servidor cerró la conexión',
+    'The connection to the server was lost; {n} file(s) were not transferred. Try again.': 'Se perdió la conexión con el servidor; {n} archivo(s) no se transfirieron. Inténtalo de nuevo.',
 }

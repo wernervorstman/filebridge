@@ -99,7 +99,11 @@ class App:
     def _status(self):
         tabs = [{'id': tid, **self._describe(r)} for tid, r in self.conns.items()]
         r = self.remote
-        if r and r.alive():
+        try:
+            alive = bool(r and r.alive())
+        except Exception:  # a broken connection must never break the status (the queue would freeze)
+            alive = False
+        if alive:
             return {'connected': True, 'tab': self.active, 'tabs': tabs, **self._describe(r)}
         return {'connected': False, 'tabs': tabs}
 

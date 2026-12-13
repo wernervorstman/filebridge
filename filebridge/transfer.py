@@ -341,20 +341,24 @@ def run_parallel(job, sftp, tasks, work):
                 except Exception:
                     pass
 
-    if n == 1:  # one connection: no threads needed
-        worker(sftp)
+    def finish():
         if errors:
             raise errors[0]
+        if not q.empty():  # every connection gave up (the server closed them): don't report this as done
+            raise OSError(tr('The connection to the server was lost; {n} file(s) were not transferred. Try again.',
+                             n=q.qsize()))
         return results
+
+    if n == 1:  # one connection: no threads needed
+        worker(sftp)
+        return finish()
     threads = [threading.Thread(target=worker, args=(sftp,), daemon=True)]
     threads += [threading.Thread(target=worker, args=(None,), daemon=True) for _ in range(n - 1)]
     for t in threads:
         t.start()
     for t in threads:
         t.join()
-    if errors:
-        raise errors[0]
-    return results
+    return finish()
 
 
 class _Listings:

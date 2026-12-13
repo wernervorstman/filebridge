@@ -3,6 +3,10 @@
 What changed in each FileBridge version. The section of a version is also the text of its GitHub release
 and of the update notice in the app, so keep it short and written for users.
 
+## 1.3.9
+- When the server closes the FTP connection, the queue no longer freezes (and the next zips no longer wait forever).
+- A transfer whose connections were all closed by the server now fails with a clear message, instead of reporting "done" while files were left out.
+
 ## 1.3.8
 - Extract several zips at once: select them and choose Upload & extract (or Extract here). They are extracted one after the other, sorted by name, so the newest update is applied last.
 

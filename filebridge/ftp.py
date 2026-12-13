@@ -73,6 +73,11 @@ def _ftp_errors(fn):
             return fn(*args, **kwargs)
         except (ftplib.Error, EOFError) as e:
             raise OSError(str(e) or 'FTP error') from None
+        except AttributeError:
+            # ftplib after the server closed the connection: its socket is None ("no attribute 'sendall'")
+            if args and getattr(getattr(args[0], 'ftp', None), 'sock', 1) is None:
+                raise OSError(tr('The connection to the server was closed')) from None
+            raise
     return wrapper
 
 
@@ -567,7 +572,7 @@ class FtpRemote(Remote):
         with self.lock:
             try:
                 self.sftp.noop()
-            except OSError:
+            except Exception:  # OSError, or ftplib errors after the server closed the connection
                 # The server closed the idle connection – reconnect quietly.
                 try:
                     self.sftp.close()
