@@ -3,6 +3,10 @@
 What changed in each FileBridge version. The section of a version is also the text of its GitHub release
 and of the update notice in the app, so keep it short and written for users.
 
+## 1.3.10
+- Delete: the items disappear from the list right away, instead of only when the server has finished.
+- The file lists keep the place you scrolled to when you tick a box or when the list is refreshed.
+
 ## 1.3.9
 - When the server closes the FTP connection, the queue no longer freezes (and the next zips no longer wait forever).
 - A transfer whose connections were all closed by the server now fails with a clear message, instead of reporting "done" while files were left out.

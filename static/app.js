@@ -486,7 +486,12 @@ class Pane {
     };
     const root = this.treeRoot();
     this.treeEl.innerHTML = node(root, root, 0);
-    this.treeEl.querySelector('.tnode.cur')?.scrollIntoView({ block: 'nearest' });
+    const cur = this.treeEl.querySelector('.tnode.cur');
+    if (cur) {
+      const te = this.treeEl, y = cur.getBoundingClientRect().top - te.getBoundingClientRect().top + te.scrollTop;
+      if (y < te.scrollTop) te.scrollTop = y;
+      else if (y + cur.offsetHeight > te.scrollTop + te.clientHeight) te.scrollTop = y + cur.offsetHeight - te.clientHeight;
+    }
   }
   onTreeClick(e) {
     const n = e.target.closest('.tnode');
@@ -536,7 +541,10 @@ class Pane {
         <td class="c-perm" title="${esc(e.perms)}">${modeText(e.mode)} <span class="oct">${modeOct(e.mode)}</span></td>
       </tr>`;
     }
+    const top = this.list.scrollTop, left = this.list.scrollLeft;  // keep the place you scrolled to
     this.tbody.innerHTML = html;
+    this.list.scrollTop = top;
+    this.list.scrollLeft = left;
     empty.hidden = vis.length > 0;
     empty.textContent = this.filter || this.typeFilter.size ? t('No matches') : t('Empty folder');
     const all = $('input.all', this.el);
@@ -823,7 +831,11 @@ class Pane {
       ? await confirmBox(t('Delete on server'), esc(t('Permanently delete {n} item(s) from the server? Folders are deleted with everything in them. This cannot be undone.', { n: s.length })) + `<br><br>${list}`, t('Delete'), true)
       : await confirmBox(t('Move to Trash'), esc(t('Move {n} item(s) to the Trash?', { n: s.length })) + `<br><br>${list}`, t('Move to Trash'), true);
     if (!ok) return;
-    try { await api('delete', { side: this.side, paths: this.selectedPaths() }); toast(t('Deleted {n} item(s)', { n: s.length }), 'ok'); await this.refresh(); }
+    const paths = this.selectedPaths(), gone = new Set(s.map(e => e.name));
+    this.entries = this.entries.filter(e => !gone.has(e.name));  // show it at once, even if the server takes a while
+    this.sel = new Set();
+    this.render();
+    try { await api('delete', { side: this.side, paths }); toast(t('Deleted {n} item(s)', { n: s.length }), 'ok'); await this.refresh(); }
     catch (e) { toast(e.message, 'error'); this.refresh(); }
   }
 
