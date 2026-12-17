@@ -12,6 +12,7 @@ import posixpath
 import re
 import ssl
 import stat
+import threading
 import time
 
 from .common import ApiError, LoginFailed
@@ -530,8 +531,10 @@ class FtpRemote(Remote):
             raise ApiError(self._cert_message(e))
         except ConnectionRefusedError:
             p = s.get('port') or 21
-            raise ApiError(tr('The server refused the connection on port {port}. FTP normally uses port 21 (990 for '
-                              'implicit TLS). Leave Port empty to use the default.', port=p))
+            raise ApiError(tr('The server refused the connection on port {port}. If this site worked before, the server has '
+                              'probably blocked your IP address for a while because of too many connections at once: wait '
+                              '15–60 minutes, or ask your hosting provider to unblock it. Otherwise: FTP normally uses port '
+                              '21 (990 for implicit TLS); leave Port empty to use the default.', port=p))
         except TimeoutError:  # includes socket.timeout: nothing answered at all
             p = s.get('port') or 21
             raise FtpTimeout(tr('Could not connect to {host}: timed out. The network you are on may block FTP (port {port}) '
@@ -569,18 +572,32 @@ class FtpRemote(Remote):
             return False
         if time.time() - self._last_ok < 15:
             return True
-        with self.lock:
+        # Called by every status poll: never wait for the server here, or the whole window freezes.
+        if not self.lock.acquire(blocking=False):
+            return True  # busy (a listing, or a reconnect below): it was connected
+        try:
+            self.sftp.noop()
+            self._last_ok = time.time()
+            self.lock.release()
+            return True
+        except Exception:  # OSError, or ftplib errors after the server closed the connection
+            pass
+
+        def reconnect():  # the server closed the idle connection – reconnect quietly, in the background
             try:
-                self.sftp.noop()
-            except Exception:  # OSError, or ftplib errors after the server closed the connection
-                # The server closed the idle connection – reconnect quietly.
                 try:
                     self.sftp.close()
-                    self.sftp = self._client()
                 except Exception:
-                    return False
-            self._last_ok = time.time()
-            return True
+                    pass
+                try:
+                    self.sftp = self._client()
+                    self._last_ok = time.time()
+                except Exception:
+                    self.sftp = None  # shows "Not connected"
+            finally:
+                self.lock.release()
+        threading.Thread(target=reconnect, daemon=True).start()
+        return True
 
     def new_sftp(self):
         return self._client()

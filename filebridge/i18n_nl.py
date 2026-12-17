@@ -132,9 +132,6 @@ NL = {
     'The network you are on may block FTP – public, hotel and work wifi often do.':
         'Het netwerk waarop je zit blokkeert misschien FTP – openbare, hotel- en werkwifi doen dat vaak.',
     'The port of {site} must be a number between 1 and 65535': 'De poort van {site} moet een getal tussen 1 en 65535 zijn',
-    'The server refused the connection on port {port}. FTP normally uses port 21 (990 for implicit TLS). Leave Port empty to use the default.':
-        'De server weigerde de verbinding op poort {port}. FTP gebruikt normaal poort 21 (990 voor impliciete TLS). '
-        'Laat Poort leeg om de standaard te gebruiken.',
     'The server refused the connection on port {port}. SFTP normally uses port 22, but some hosting providers use another port – check their SSH instructions.':
         'De server weigerde de verbinding op poort {port}. SFTP gebruikt normaal poort 22, maar sommige hostingproviders '
         'gebruiken een andere poort – kijk in hun SSH-instructies.',
@@ -254,5 +251,8 @@ NL = {
     'This zip is already being extracted. Wait until that is finished.':
         'Deze zip wordt al uitgepakt. Wacht tot dat klaar is.',
     'The connection to the server was closed': 'De verbinding met de server is gesloten',
-    'The connection to the server was lost; {n} file(s) were not transferred. Try again.': 'De verbinding met de server is verbroken; {n} bestand(en) zijn niet overgezet. Probeer het opnieuw.',
+    'the connection limit for this server is reached': 'het maximum aantal verbindingen met deze server is bereikt',
+    'Waiting for a free connection to the server (another transfer is using them)…': 'Wachten op een vrije verbinding met de server (een andere overdracht gebruikt ze)…',
+    'The server refused the connection on port {port}. If this site worked before, the server has probably blocked your IP address for a while because of too many connections at once: wait 15–60 minutes, or ask your hosting provider to unblock it. Otherwise: FTP normally uses port 21 (990 for implicit TLS); leave Port empty to use the default.': 'De server weigerde de verbinding op poort {port}. Werkte deze site eerder wel, dan heeft de server je IP-adres waarschijnlijk tijdelijk geblokkeerd vanwege te veel verbindingen tegelijk: wacht 15–60 minuten, of vraag je hostingprovider om de blokkade op te heffen. Anders: FTP gebruikt normaal poort 21 (990 voor impliciete TLS); laat Poort leeg voor de standaard.',
+    'The connection to the server was lost; {n} file(s) were not transferred. Try again. If the server keeps refusing ("Connection refused"), it has blocked your IP address for a while: wait 15–60 minutes.': 'De verbinding met de server is verbroken; {n} bestand(en) zijn niet overgezet. Probeer het opnieuw. Blijft de server weigeren ("Connection refused"), dan heeft hij je IP-adres tijdelijk geblokkeerd: wacht 15–60 minuten.',
 }

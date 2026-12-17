@@ -345,8 +345,9 @@ def run_parallel(job, sftp, tasks, work):
         if errors:
             raise errors[0]
         if not q.empty():  # every connection gave up (the server closed them): don't report this as done
-            raise OSError(tr('The connection to the server was lost; {n} file(s) were not transferred. Try again.',
-                             n=q.qsize()))
+            raise OSError(tr('The connection to the server was lost; {n} file(s) were not transferred. Try again. If the '
+                             'server keeps refusing ("Connection refused"), it has blocked your IP address for a while: '
+                             'wait 15–60 minutes.', n=q.qsize()))
         return results
 
     if n == 1:  # one connection: no threads needed

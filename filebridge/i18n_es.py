@@ -132,9 +132,6 @@ ES = {
     'The network you are on may block FTP – public, hotel and work wifi often do.':
         'Puede que la red en la que estás bloquee FTP; las wifi públicas, de hoteles y de oficinas lo hacen a menudo.',
     'The port of {site} must be a number between 1 and 65535': 'El puerto de {site} debe ser un número entre 1 y 65535',
-    'The server refused the connection on port {port}. FTP normally uses port 21 (990 for implicit TLS). Leave Port empty to use the default.':
-        'El servidor rechazó la conexión en el puerto {port}. FTP usa normalmente el puerto 21 (990 para TLS implícito). '
-        'Deja Puerto vacío para usar el predeterminado.',
     'The server refused the connection on port {port}. SFTP normally uses port 22, but some hosting providers use another port – check their SSH instructions.':
         'El servidor rechazó la conexión en el puerto {port}. SFTP usa normalmente el puerto 22, pero algunos proveedores '
         'de hosting usan otro – consulta sus instrucciones de SSH.',
@@ -254,5 +251,8 @@ ES = {
     'This zip is already being extracted. Wait until that is finished.':
         'Este zip ya se está extrayendo. Espera a que termine.',
     'The connection to the server was closed': 'El servidor cerró la conexión',
-    'The connection to the server was lost; {n} file(s) were not transferred. Try again.': 'Se perdió la conexión con el servidor; {n} archivo(s) no se transfirieron. Inténtalo de nuevo.',
+    'the connection limit for this server is reached': 'se alcanzó el límite de conexiones con este servidor',
+    'Waiting for a free connection to the server (another transfer is using them)…': 'Esperando una conexión libre con el servidor (otra transferencia las está usando)…',
+    'The server refused the connection on port {port}. If this site worked before, the server has probably blocked your IP address for a while because of too many connections at once: wait 15–60 minutes, or ask your hosting provider to unblock it. Otherwise: FTP normally uses port 21 (990 for implicit TLS); leave Port empty to use the default.': 'El servidor rechazó la conexión en el puerto {port}. Si este sitio funcionaba antes, probablemente el servidor ha bloqueado tu dirección IP durante un tiempo por demasiadas conexiones a la vez: espera 15–60 minutos o pide a tu proveedor de hosting que la desbloquee. Si no: FTP usa normalmente el puerto 21 (990 para TLS implícito); deja Puerto vacío para usar el predeterminado.',
+    'The connection to the server was lost; {n} file(s) were not transferred. Try again. If the server keeps refusing ("Connection refused"), it has blocked your IP address for a while: wait 15–60 minutes.': 'Se perdió la conexión con el servidor; {n} archivo(s) no se transfirieron. Inténtalo de nuevo. Si el servidor sigue rechazando ("Connection refused"), ha bloqueado tu dirección IP durante un tiempo: espera 15–60 minutos.',
 }

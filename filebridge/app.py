@@ -129,6 +129,53 @@ class App:
         d, f = conv(site.get('upload_dir_mode')), conv(site.get('upload_file_mode'))
         return (d, f) if d is not None or f is not None else None
 
+    _slots = {}
+    _slots_lock = threading.Lock()
+
+    def _host_slots(self, site):
+        """One shared pool of transfer connections per server, for all jobs together.
+
+        Hosting firewalls block your IP for a while when it opens too many connections at once
+        (two jobs with 3 connections each was enough). Both sites on one server share the pool."""
+        key = ((site.get('host') or '').lower(), site.get('port') or 0)
+        n = self._max_connections(site)
+        with self._slots_lock:
+            s = self._slots.get(key)
+            if s is None or s[0] != n:
+                s = self._slots[key] = (n, threading.Semaphore(n))
+            return s[1]
+
+    @staticmethod
+    def _take_slot(slots, open_client, job=None):
+        """Open a connection inside the server's pool. With a job: wait for a free place (cancellable);
+        without: give up at once if the pool is full."""
+        if job is None:
+            if not slots.acquire(blocking=False):
+                raise OSError(tr('the connection limit for this server is reached'))
+        else:
+            waited = False
+            while not slots.acquire(timeout=0.5):
+                job.check()
+                if not waited:
+                    waited = True
+                    job.log(tr('Waiting for a free connection to the server (another transfer is using them)…'))
+        try:
+            client = open_client()
+        except BaseException:
+            slots.release()
+            raise
+        close, done = client.close, []
+
+        def close_and_release():
+            try:
+                close()
+            finally:
+                if not done:
+                    done.append(1)
+                    slots.release()
+        client.close = close_and_release
+        return client
+
     def _job(self, kind, title, fn, refresh=(), remote=True, conn=None):
         """Submit a job; remote jobs get their own SFTP channel (on `conn`, default the active connection)."""
         if remote:
@@ -137,9 +184,10 @@ class App:
             def run(job):
                 job.exclude = self.settings.excluded
                 job.upload_perms = self._upload_perms(r.site)
-                job.new_client = r.new_sftp            # extra connections for parallel transfers
+                slots = self._host_slots(r.site)
+                job.new_client = lambda: self._take_slot(slots, r.new_sftp)  # extra connections, within the limit
                 job.parallel = self._max_connections(r.site)
-                sftp = r.new_sftp()
+                sftp = self._take_slot(slots, r.new_sftp, job)
                 try:
                     return fn(job, sftp)
                 finally:

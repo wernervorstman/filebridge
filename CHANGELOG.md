@@ -3,6 +3,11 @@
 What changed in each FileBridge version. The section of a version is also the text of its GitHub release
 and of the update notice in the app, so keep it short and written for users.
 
+## 1.3.11
+- Transfers to the same server now share its connection limit (Site Manager → Max. connections, 3 by default), also when two jobs run at once or two sites are on the same server. Too many connections at once made hosting firewalls block your IP address for a while.
+- FileBridge no longer freezes while it reconnects to a server that doesn't answer.
+- When a server refuses the connection, FileBridge now says it has probably blocked your IP address for a while, and what to do.
+
 ## 1.3.10
 - Delete: the items disappear from the list right away, instead of only when the server has finished.
 - The file lists keep the place you scrolled to when you tick a box or when the list is refreshed.
