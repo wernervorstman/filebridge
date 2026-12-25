@@ -103,15 +103,16 @@ class JobManager:
         self._log = log
         self.jobs = OrderedDict()
         self.pool = ThreadPoolExecutor(max_workers=workers)
+        self.quick_pool = ThreadPoolExecutor(max_workers=1)  # deletes: don't wait behind long transfers
         self.lock = threading.Lock()
 
-    def submit(self, kind, title, fn, refresh=()):
+    def submit(self, kind, title, fn, refresh=(), quick=False):
         job = Job(kind, title, self._log)
         job.refresh = list(refresh)
         job.lang = i18n.current()  # the job speaks the language of the request that started it
         with self.lock:
             self.jobs[job.id] = job
-        self.pool.submit(self._run, job, fn)
+        (self.quick_pool if quick else self.pool).submit(self._run, job, fn)
         return job
 
     def _run(self, job, fn):

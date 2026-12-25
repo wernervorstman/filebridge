@@ -3,6 +3,10 @@
 What changed in each FileBridge version. The section of a version is also the text of its GitHub release
 and of the update notice in the app, so keep it short and written for users.
 
+## 1.3.12
+- Deleting on the server no longer freezes FileBridge. It now runs in the queue on its own connection, with progress and a Cancel button, and you can keep browsing meanwhile. Folders with thousands of files used to block everything until the last file was gone.
+- If the connection drops while deleting, FileBridge reconnects and carries on.
+
 ## 1.3.11
 - Transfers to the same server now share its connection limit (Site Manager → Max. connections, 3 by default), also when two jobs run at once or two sites are on the same server. Too many connections at once made hosting firewalls block your IP address for a while.
 - FileBridge no longer freezes while it reconnects to a server that doesn't answer.

@@ -1,6 +1,7 @@
 """SFTP connection and remote file operations (paramiko)."""
 import os
 import posixpath
+import re
 import stat
 import threading
 
@@ -47,18 +48,22 @@ def makedirs(sftp, path, on_create=None):
         on_create(path)
 
 
-def rmtree(sftp, path, check=None):
+def rmtree(sftp, path, check=None, removed=None):
+    """`check` is called before every item (to cancel), `removed(path)` after every item that is gone."""
+    removed = removed or (lambda p: None)
     try:
         items = sftp.listdir_attr(path)
     except OSError:
         # The server won't list it: it may be an empty folder or a link to a folder. Try to remove it as it is.
         try:
             sftp.rmdir(path)
+            removed(path)
             return
         except OSError:
             pass
         try:
             sftp.remove(path)
+            removed(path)
             return
         except OSError:
             pass
@@ -68,10 +73,32 @@ def rmtree(sftp, path, check=None):
             check()
         full = posixpath.join(path, a.filename)
         if stat.S_ISDIR(a.st_mode or 0):
-            rmtree(sftp, full, check)
+            rmtree(sftp, full, check, removed)
         else:
             sftp.remove(full)
+            removed(full)
     sftp.rmdir(path)
+    removed(path)
+
+
+def remove_path(sftp, path, check=None, removed=None):
+    """Delete a file, or a folder with everything in it."""
+    if stat.S_ISDIR(sftp.lstat(path).st_mode or 0):
+        rmtree(sftp, path, check, removed)
+    else:
+        sftp.remove(path)
+        if removed:
+            removed(path)
+
+
+def is_refusal(e):
+    """The server answered and said no (FTP 5xx, no permission, not found): trying again is useless."""
+    return isinstance(e, (PermissionError, FileNotFoundError)) or bool(re.match(r'5\d\d\b', str(e)))
+
+
+def is_missing(e):
+    return isinstance(e, FileNotFoundError) or bool(
+        re.match(r'550\b', str(e)) and re.search(r"no such|not found|doesn't exist|does not exist", str(e), re.I))
 
 
 def walk(sftp, root):
@@ -241,14 +268,6 @@ class Remote:
                 if exists(self.sftp, target):
                     raise ApiError(tr('"{name}" already exists in {dest}', name=name, dest=dest))
                 self.sftp.rename(p, target)
-
-    def delete(self, paths):
-        with self.lock:
-            for p in paths:
-                if stat.S_ISDIR(self.sftp.lstat(p).st_mode):
-                    rmtree(self.sftp, p)
-                else:
-                    self.sftp.remove(p)
 
     def chmod(self, paths, mode, recursive=False):
         with self.lock:

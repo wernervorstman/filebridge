@@ -13,7 +13,7 @@ from .i18n import tr
 from .jobs import JobManager
 from .plugins import PluginContext, PluginManager
 from .ftp import FtpRemote, FtpTimeout, RangeReader
-from .remote import Remote
+from .remote import Remote, is_missing, is_refusal, remove_path
 from .sites import SiteStore
 
 
@@ -573,8 +573,52 @@ class App:
             localfs.delete(paths)
             self.log(tr('Moved {n} local item(s) to the Trash', n=len(paths)))
         else:
-            self.need_remote().delete(paths)
+            return self._delete_job(self.need_remote(), paths)
+
+    def _delete_job(self, r, paths):
+        """Delete on the server as a job with its own connection. On the browsing connection a folder with
+        thousands of files (FTP deletes them one by one) blocked every listing until it was finished."""
+        name = posixpath.basename(paths[0].rstrip('/')) if len(paths) == 1 else tr('{n} items', n=len(paths))
+
+        def connect(job):
+            try:
+                return r.new_sftp()
+            except Exception:  # e.g. too many connections: wait until a transfer gives one back
+                return self._take_slot(self._host_slots(r.site), r.new_sftp, job)
+
+        def run(job):
+            job.unit = 'items'
+
+            def removed(path):
+                job.add(1)
+                job.current = posixpath.basename(path)
+            client = connect(job)
+            try:
+                for p in paths:
+                    tries = 1
+                    while True:
+                        job.check()
+                        try:
+                            remove_path(client, p, job.check, removed)
+                            break
+                        except (OSError, EOFError) as e:
+                            if tries > 1 and is_missing(e):
+                                break  # it was already gone when the connection was lost
+                            if tries >= 3 or is_refusal(e):
+                                raise
+                            tries += 1
+                            job.log(tr('Connection lost while deleting: {error} – trying again ({n} of {max})',
+                                       error=e, n=tries, max=3), 'warn')
+                            try:
+                                client.close()
+                            except Exception:
+                                pass
+                            client = connect(job)
+            finally:
+                client.close()
             self.log(tr('Deleted {n} item(s) on the server', n=len(paths)), 'warn')
+        job = self.jobs.submit('delete', tr('Delete {what}', what=name), run, quick=True)
+        return {'job_id': job.id}
 
     def api_chmod(self, b):
         """Change permissions: bits in `set` are switched on, bits in `clear` off, others kept per item."""

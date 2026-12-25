@@ -235,6 +235,7 @@ class Pane {
       <div class="pane-foot"><span class="count"></span><span class="selinfo"></span><span class="typeinfo"></span><span class="diffinfo"></span></div>`;
 
     this.list = $('.list', this.el);
+    this.deleting = new Set();  // tab|path of items whose delete job is still running
     this.tbody = $('tbody', this.el);
     this.treeEl = $('.tree', this.el);
     this.treeCache = new Map();   // folder path -> [subfolder names]
@@ -353,7 +354,7 @@ class Pane {
       const r = await api('list', { side: this.side, path });
       const changed = r.path !== this.path;
       this.path = r.path;
-      this.entries = r.entries;
+      this.entries = r.entries.filter(e => !this.deleting.has(this.delKey(e.path)));  // being deleted: already gone for you
       this.filtered = r.filtered || 0;
       this.localParent = r.parent ?? null;
       if (changed) { this.filter = ''; $('.filter', this.el).value = ''; this.typeFilter.clear(); }
@@ -368,6 +369,7 @@ class Pane {
       $('.path', this.el).value = this.path;
     }
   }
+  delKey(path) { return `${S.status.tab || ''}|${path}`; }
   refresh() { this.treeCache.delete(this.path); return this.load(this.path, true); }
 
   visible(allTypes = false) {
@@ -835,8 +837,19 @@ class Pane {
     this.entries = this.entries.filter(e => !gone.has(e.name));  // show it at once, even if the server takes a while
     this.sel = new Set();
     this.render();
-    try { await api('delete', { side: this.side, paths }); toast(t('Deleted {n} item(s)', { n: s.length }), 'ok'); await this.refresh(); }
-    catch (e) { toast(e.message, 'error'); this.refresh(); }
+    const done = () => toast(t('Deleted {n} item(s)', { n: s.length }), 'ok');
+    if (!this.remote) {
+      try { await api('delete', { side: this.side, paths }); done(); } catch (e) { toast(e.message, 'error'); }
+      return this.refresh();
+    }
+    // on the server it runs as a job (see the queue); until it ends, a refresh must not bring the items back
+    const keys = paths.map(p => this.delKey(p));
+    keys.forEach(k => this.deleting.add(k));
+    const finish = () => { keys.forEach(k => this.deleting.delete(k)); if (S.status.connected) this.refresh(); };
+    try {
+      const r = await api('delete', { side: this.side, paths });
+      watchJob(r.job_id, j => { finish(); if (j.status === 'done') done(); });
+    } catch (e) { toast(e.message, 'error'); finish(); }
   }
 
   chmod() {
